@@ -137,6 +137,17 @@ export async function addSubmission(
   return { record, storageMode: mode };
 }
 
+export async function clearSubmissions(): Promise<{ storageMode: StorageMode }> {
+  const redis = getRedisConfig();
+  if (redis) {
+    await redisCommand<number>(redis, ["DEL", REDIS_KEY]);
+    return { storageMode: "redis" };
+  }
+
+  const mode = await writeLocalFile([]);
+  return { storageMode: mode };
+}
+
 export class DuplicateEmailError extends Error {
   constructor(email: string) {
     super(`An account request for ${email} has already been submitted.`);

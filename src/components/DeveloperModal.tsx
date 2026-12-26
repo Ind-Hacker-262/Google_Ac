@@ -11,6 +11,7 @@ import {
   Loader2,
   Lock,
   ShieldCheck,
+  Trash2,
   X,
 } from "lucide-react";
 
@@ -32,6 +33,8 @@ export function DeveloperModal({ open, onClose }: DeveloperModalProps) {
   const [showPasscode, setShowPasscode] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [downloading, setDownloading] = useState<"xlsx" | "csv" | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [unlocked, setUnlocked] = useState(false);
@@ -119,9 +122,33 @@ export function DeveloperModal({ open, onClose }: DeveloperModalProps) {
     }
   }
 
+  async function handleClear() {
+    setError(null);
+    setClearing(true);
+    try {
+      const res = await fetch("/api/developer", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passcode }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(data.error || "Unable to clear queued entries.");
+        return;
+      }
+      setEntries([]);
+      setConfirmClear(false);
+    } catch {
+      setError("Network error while clearing entries.");
+    } finally {
+      setClearing(false);
+    }
+  }
+
   function handleClose() {
     setUnlocked(false);
     setPasscode("");
+    setConfirmClear(false);
     setError(null);
     onClose();
   }
@@ -332,6 +359,55 @@ export function DeveloperModal({ open, onClose }: DeveloperModalProps) {
                   Download Google CSV (.csv)
                 </button>
               </div>
+
+              {entries.length > 0 && (
+                <div className="rounded-xl border border-red-200 bg-red-50/60 p-3">
+                  {!confirmClear ? (
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-xs text-red-900">
+                        Done uploading this batch to Google Workspace?
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClear(true)}
+                        className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Clear Excel
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-red-900">
+                        Permanently clear all {entries.length} queued accounts?
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={clearing}
+                          onClick={() => setConfirmClear(false)}
+                          className="min-h-[36px] cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={clearing}
+                          onClick={handleClear}
+                          className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg bg-red-700 px-3 py-1 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-65"
+                        >
+                          {clearing ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          Confirm Clear
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <p className="flex items-center justify-center gap-1.5 text-center text-xs text-slate-500">
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />

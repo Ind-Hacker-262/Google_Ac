@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { promises as fs } from "node:fs";
+import path from "node:path";
 import ExcelJS from "exceljs";
 import {
   EXCEL_LAST_NAME,
@@ -7,7 +9,12 @@ import {
   generateXlsxBuffer,
   validateSubmission,
 } from "../src/lib/excel-schema.ts";
-import { verifyDeveloperPasscode } from "../src/lib/storage.ts";
+import {
+  addSubmission,
+  clearSubmissions,
+  listSubmissions,
+  verifyDeveloperPasscode,
+} from "../src/lib/storage.ts";
 
 async function run() {
   // 1. Validate normalization & constraints
@@ -75,6 +82,22 @@ async function run() {
   // 4. Verify developer passcode check
   assert.equal(verifyDeveloperPasscode("Darshan@262"), true);
   assert.equal(verifyDeveloperPasscode("wrong"), false);
+
+  // 5. Verify add + clear storage lifecycle (only when no remote Redis env is set)
+  if (!process.env.KV_REST_API_URL && !process.env.UPSTASH_REDIS_REST_URL) {
+    const dataPath = path.join(process.cwd(), "data", "submissions.json");
+    await clearSubmissions();
+    await addSubmission({
+      fullName: "Clear Test",
+      collegeId: "cleartest",
+      email: "cleartest@sdmayurbangalore.in",
+      password: "Password@1",
+    });
+    assert.equal((await listSubmissions()).records.length, 1);
+    await clearSubmissions();
+    assert.equal((await listSubmissions()).records.length, 0);
+    await fs.rm(dataPath, { force: true });
+  }
 
   console.log("All verification assertions passed.");
 }
